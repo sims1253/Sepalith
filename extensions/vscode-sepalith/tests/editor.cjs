@@ -12,9 +12,6 @@ exports.run = async function () {
   let answer = 'answer <- sum(values)';
   const warmups = [];
   const server = http.createServer((req, res) => {
-    // Avoid keep-alive socket reuse after aborted fetch() calls, which can
-    // stall undici's default 300s headers timeout on older VS Code Electron builds.
-    res.setHeader('Connection', 'close');
     if (req.url === '/health') { res.end('{}'); return; }
     let body = '';
     req.on('data', chunk => body += chunk);
@@ -27,7 +24,6 @@ exports.run = async function () {
         return;
       }
       const respond = () => {
-        if (res.writableEnded || req.destroyed) return;
         const content = answer === '[NO_EDIT]' ? '[NO_EDIT]\n>>>>>>> UPDATED' : `${answer}\n>>>>>>> UPDATED`;
         res.end(JSON.stringify({ content, tokens: [answer === '[NO_EDIT]' ? 80 : 400, 401, 1], stop_type: 'eos', tokens_evaluated: parsed.prompt.length, truncated: false }));
       };
