@@ -1,0 +1,50 @@
+name: Packaging and quant export checks
+on:
+  pull_request:
+    paths:
+      - 'scripts/packaging/**'
+      - 'scripts/check_product.py'
+      - 'tests/fixtures/release-manifests.json'
+      - 'docs/training/plan-20260927/c17/prompts.json'
+      - 'experiments/training/export_gguf.py'
+      - 'experiments/training/build_imatrix_corpus.py'
+      - 'experiments/training/test_quant_export.py'
+      - 'packages/sepalith/src/sepalith/campaign_protocol.py'
+      - '.github/workflows/packaging.yml'
+  push:
+    branches:
+      - main
+    paths:
+      - 'scripts/packaging/**'
+      - 'scripts/check_product.py'
+      - 'tests/fixtures/release-manifests.json'
+      - 'docs/training/plan-20260927/c17/prompts.json'
+      - 'experiments/training/export_gguf.py'
+      - 'experiments/training/build_imatrix_corpus.py'
+      - 'experiments/training/test_quant_export.py'
+      - 'packages/sepalith/src/sepalith/campaign_protocol.py'
+      - '.github/workflows/packaging.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: packaging-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+jobs:
+  packaging:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            scripts/packaging
+            scripts/check_product.py
+            packages/sepalith/src
+            tests/fixtures
+            docs/training/plan-20260927/c17
+            experiments/training
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python scripts/check_product.py --scope packaging
