@@ -4,6 +4,7 @@ from datetime import datetime, timezone
 import json
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import sqlite3
 import sys
@@ -16,16 +17,28 @@ from sepalith.runner import Runner, RunnerError, _write_json, main, validate_rec
 
 
 class RunnerTests(unittest.TestCase):
+    _template_dir: tempfile.TemporaryDirectory[str]
+    _template_repo: Path
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls._template_dir = tempfile.TemporaryDirectory()
+        cls.addClassCleanup(cls._template_dir.cleanup)
+        cls._template_repo = Path(cls._template_dir.name) / "repo"
+        cls._template_repo.mkdir()
+        subprocess.run(["git", "init", "-q", str(cls._template_repo)], check=True)
+        subprocess.run(["git", "-C", str(cls._template_repo), "-c", "user.name=Test", "-c",
+                        "user.email=test@example.invalid", "commit", "--allow-empty", "-qm", "fixture"], check=True)
+        (cls._template_repo / "job.py").write_text(
+            "import pathlib, sys\npathlib.Path(sys.argv[1]).write_text('captured')\n"
+        )
+
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name)
         self.repo = self.root / "repo"
-        self.repo.mkdir()
-        subprocess.run(["git", "init", "-q", str(self.repo)], check=True)
-        subprocess.run(["git", "-C", str(self.repo), "-c", "user.name=Test", "-c",
-                        "user.email=test@example.invalid", "commit", "--allow-empty", "-qm", "fixture"], check=True)
-        (self.repo / "job.py").write_text("import pathlib, sys\npathlib.Path(sys.argv[1]).write_text('captured')\n")
+        shutil.copytree(self._template_repo, self.repo)
         self.runner = Runner(self.root / "state")
         self.snapshot = self.runner.snapshot(self.repo, ["job.py"])
 
@@ -180,7 +193,7 @@ class RunnerTests(unittest.TestCase):
         while not path.exists():
             if time.monotonic() > deadline:
                 self.fail(f"Toy process did not write {path}")
-            time.sleep(0.01)
+            time.sleep(0.002)
 
     def test_pause_drains_current_experiment_including_later_steps(self):
         marker, release = self.root / "started", self.root / "release"
