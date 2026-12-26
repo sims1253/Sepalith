@@ -50,10 +50,17 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
+        with:
+          sparse-checkout: extensions/vscode-sepalith
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
           cache: npm
           cache-dependency-path: extensions/vscode-sepalith/package-lock.json
+      - name: Cache VS Code test binary
+        uses: actions/cache@v4
+        with:
+          path: extensions/vscode-sepalith/.vscode-test
+          key: vscode-test-${{ runner.os }}-${{ runner.arch }}-${{ matrix.vscode }}
       - run: npm --prefix extensions/vscode-sepalith ci
-      - run: xvfb-run -a npm --prefix extensions/vscode-sepalith run test:editor
+      - run: xvfb-run -a npm --prefix extensions/vscode-sepalith run test:editor:ci

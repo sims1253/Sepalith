@@ -204,6 +204,7 @@
     "check-warmup": "node --no-warnings=MODULE_TYPELESS_PACKAGE_JSON scripts/check-warmup.ts",
     "test:lint": "node --test tools/anti-slop/rules/*.test.ts",
     "test:editor": "npm run build && node tests/run.cjs",
+    "test:editor:ci": "npm run bundle && node tests/run.cjs",
     "check-prm03": "node --no-warnings=MODULE_TYPELESS_PACKAGE_JSON scripts/check-prm03.ts",
     "check-prm03-train": "node --no-warnings=MODULE_TYPELESS_PACKAGE_JSON --max-old-space-size=8192 scripts/check-prm03-train.ts",
     "e2e-cpu": "node --no-warnings=MODULE_TYPELESS_PACKAGE_JSON scripts/e2e-cpu.ts"
