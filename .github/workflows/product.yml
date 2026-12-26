@@ -11,6 +11,8 @@ on:
       - 'experiments/training/test_quant_export.py'
       - '.github/workflows/product.yml'
   push:
+    branches:
+      - main
     paths:
       - 'extensions/**'
       - 'scripts/packaging/**'
@@ -23,6 +25,9 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  group: product-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   product:
     runs-on: ubuntu-24.04
