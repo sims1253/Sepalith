@@ -479,7 +479,7 @@ class FakeClock(Clock):
 
     def sleep(self, seconds):
         self.value += max(0.0, seconds)
-        time.sleep(0.005)
+        time.sleep(0.001)
 
 
 class IdleProbes(Probes):

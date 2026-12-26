@@ -20,14 +20,26 @@ from sepalith.ops.night_runner import (BERLIN, Clock, Limits, NightRunner, Probe
 
 
 class FakeClock(Clock):
-    def __init__(self, now):
+    def __init__(self, now, *, ready_path=None, fast_until=None):
         self.value = float(now)
+        self._ready_path = ready_path
+        self._fast_until = fast_until
+        self._ready = ready_path is None
 
     def now(self):
         return self.value
 
     def sleep(self, seconds):
+        if not self._ready and self._ready_path is not None:
+            deadline = time.monotonic() + 5.0
+            while not self._ready_path.exists():
+                if time.monotonic() >= deadline:
+                    break
+                time.sleep(0.002)
+            self._ready = True
         self.value += max(0.0, seconds)
+        if self._fast_until is not None and self.value < self._fast_until:
+            return
         time.sleep(0.005)
 
 
@@ -265,9 +277,11 @@ class NightTests(unittest.TestCase):
         self.assertNotIn("hf_secretvalue", (self.root / "night-reports/2026-10-01.json").read_text())
 
     def test_honouring_job_is_deferred_then_resumes_next_night(self):
-        self.add("train", [sys.executable, self.script("honour", HONOUR), str(self.root / "env.json")],
+        env_file = self.root / "env.json"
+        self.add("train", [sys.executable, self.script("honour", HONOUR), str(env_file)],
                  resumable=True, estimated_minutes=600)
-        record = self.run_quietly(self.runner())
+        clock = FakeClock(self.window.start, ready_path=env_file, fast_until=self.window.graceful)
+        record = self.run_quietly(self.runner(clock=clock))
         job = record["jobs"][0]
         self.assertEqual((job["outcome"], job["reason"], job["exit_code"]),
                          ("deferred", "stopped_at_safe_boundary", 75))
@@ -287,7 +301,8 @@ class NightTests(unittest.TestCase):
     def test_ignoring_job_and_its_detached_child_are_killed_at_hard_stop(self):
         pid_file = self.root / "child.pid"
         self.add("stubborn", [sys.executable, self.script("ignore", IGNORE), str(pid_file)], resumable=True)
-        record = self.run_quietly(self.runner())
+        clock = FakeClock(self.window.start, ready_path=pid_file, fast_until=self.window.hard)
+        record = self.run_quietly(self.runner(clock=clock))
         job = record["jobs"][0]
         self.assertEqual((job["outcome"], job["reason"]), ("failed", "hard_stop_killed"))
         self.assertIsNotNone(job["graceful_stop_at"])
@@ -310,7 +325,8 @@ class NightTests(unittest.TestCase):
         self.assertTrue(any("left processes behind" in item for item in record["needs_user"]))
 
     def test_operator_stop_requests_graceful_stop_then_kills(self):
-        self.add("stubborn", [sys.executable, self.script("ignore", IGNORE), str(self.root / "child.pid")])
+        pid_file = self.root / "child.pid"
+        self.add("stubborn", [sys.executable, self.script("ignore", IGNORE), str(pid_file)])
         runner = self.runner(operator_grace_seconds=30)
 
         class StopSoon(FakeClock):
@@ -319,7 +335,7 @@ class NightTests(unittest.TestCase):
                 if inner.value >= 1100:
                     runner.request_stop()
 
-        runner.clock = StopSoon(self.window.start)
+        runner.clock = StopSoon(self.window.start, ready_path=pid_file, fast_until=1140.0)
         record = self.run_quietly(runner)
         job = record["jobs"][0]
         self.assertEqual(record["stop_reason"], "operator_stop")
