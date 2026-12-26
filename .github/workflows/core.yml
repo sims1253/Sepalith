@@ -41,11 +41,41 @@ jobs:
         python-version: ['3.10', '3.12']
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
         with:
-          python-version: ${{ matrix.python-version }}
+          sparse-checkout: |
+            packages/sepalith
+            experiments/eval
+            experiments/post-processing
+            scripts
+            tools/quality
+            docs/training
+      - uses: actions/setup-python@v5
+        if: matrix.python-version == '3.12'
+        with:
+          python-version: '3.12'
       - uses: astral-sh/setup-uv@v6
+        if: matrix.python-version == '3.12'
+        with:
+          enable-cache: true
+          cache-dependency-glob: tools/quality/uv.lock
+      - name: Cache standalone Python 3.10
+        if: matrix.python-version == '3.10'
+        uses: actions/cache@v4
+        with:
+          path: ~/.local/share/uv/python
+          key: uv-python-3.10-${{ runner.os }}-${{ runner.arch }}
+      - uses: astral-sh/setup-uv@v6
+        if: matrix.python-version == '3.10'
+        with:
+          enable-cache: false
+          python-version: '3.10'
       - name: Lint and type-check the maintained Python package
+        if: matrix.python-version == '3.12'
         run: python scripts/check_quality.py
       - name: Check core without installing dependencies
-        run: python scripts/check_core.py
+        run: |
+          if [ "${{ matrix.python-version }}" = "3.10" ]; then
+            uv run --python 3.10 --no-project python scripts/check_core.py
+          else
+            python scripts/check_core.py
+          fi
