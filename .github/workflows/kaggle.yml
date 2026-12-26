@@ -3,9 +3,14 @@ on:
   pull_request:
     paths: ['scripts/cloud/kaggle*.py', 'scripts/cloud/azure_container_state.py', 'scripts/cloud/test_*.py', 'scripts/cloud/probe_benchmark_proxy.py', 'scripts/cloud/probes/**', '.github/workflows/kaggle.yml']
   push:
+    branches:
+      - main
     paths: ['scripts/cloud/kaggle*.py', 'scripts/cloud/azure_container_state.py', 'scripts/cloud/test_*.py', 'scripts/cloud/probe_benchmark_proxy.py', 'scripts/cloud/probes/**', '.github/workflows/kaggle.yml']
 permissions:
   contents: read
+concurrency:
+  group: kaggle-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   fake-jobs:
     runs-on: ubuntu-24.04
